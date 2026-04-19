@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>RSA Key Lab</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title">
+        <h1>🔐 RSA Key Lab</h1>
+        <p class="subtitle">
+          Enter two prime numbers <b>p</b> and <b>q</b>. The page checks your inputs live, then the server generates
+          keys and encrypts + decrypts your message.
+        </p>
+      </div>
+      <div class="pill">⚙️ Demo Not for real security</div>
+    </header>
+
+    {% if error %}
+      <div class="errbox"><b>Error:</b> {{ error }}</div>
+    {% endif %}
+
+    <div class="grid">
+      <!-- Left: Form -->
+      <div class="card">
+        <div class="cardHead">
+          <p class="cardTitle">Inputs</p>
+          <p class="cardNote">
+            Tip: for normal text, use primes big enough so <b>n = p×q</b> is greater than 255 (ASCII range).
+          </p>
+        </div>
+        <div class="cardBody">
+          <form method="POST" id="rsaForm">
+            <div class="row">
+              <div class="field">
+                <label for="p">Prime p</label>
+                <input type="number" id="p" name="p" min="2" step="1" required
+                       value="{{ request.form.get('p','') }}" />
+                <div class="hint" id="pHint"></div>
+              </div>
+
+              <div class="field">
+                <label for="q">Prime q</label>
+                <input type="number" id="q" name="q" min="2" step="1" required
+                       value="{{ request.form.get('q','') }}" />
+                <div class="hint" id="qHint"></div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="msg">Message</label>
+              <textarea id="msg" name="msg" placeholder="Type a short message...">{{ request.form.get('msg','') }}</textarea>
+              <div class="hint" id="msgHint"></div>
+            </div>
+
+            <div class="actions">
+              <button type="submit" id="submitBtn" disabled>Generate + Encrypt + Decrypt</button>
+              <div class="minihelp">
+                Try: <b>p=61</b>, <b>q=53</b> and message <b>HELLO</b>.
+                <div class="tiny">Your backend stays the same.</div>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Right: Results -->
+      <div class="card">
+        <div class="cardHead">
+          <p class="cardTitle">Output</p>
+          <p class="cardNote">Keys and results appear here after you submit.</p>
+        </div>
+        <div class="cardBody">
+          {% if result %}
+            <div class="kv">
+              <div class="item"><div class="k">p</div><div class="v">{{ result.p }}</div></div>
+              <div class="item"><div class="k">q</div><div class="v">{{ result.q }}</div></div>
+              <div class="item"><div class="k">n</div><div class="v">{{ result.n }}</div></div>
+              <div class="item"><div class="k">φ(n)</div><div class="v">{{ result.phi }}</div></div>
+              <div class="item"><div class="k">Public key (e,n)</div><div class="v">({{ result.e }}, {{ result.n }})</div></div>
+              <div class="item"><div class="k">Private key (d,n)</div><div class="v">({{ result.d }}, {{ result.n }})</div></div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="k">Ciphertext (numbers)</div>
+            <div class="codebox">{{ result.cipher }}</div>
+
+            <div class="divider"></div>
+
+            <div class="k">Decrypted message</div>
+            <div class="codebox">{{ result.recovered }}</div>
+          {% else %}
+            <div class="codebox">
+              No results yet.
+
+              1) Enter prime p and q
+              2) Make sure n = p×q is big enough
+              3) Click “Generate + Encrypt + Decrypt”
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // Fast enough for classroom-size primes (not for huge cryptographic primes)
+  function isPrime(n) {
+    n = Number(n);
+    if (!Number.isInteger(n) || n < 2) return false;
+    if (n === 2 || n === 3) return true;
+    if (n % 2 === 0) return false;
+    const r = Math.floor(Math.sqrt(n));
+    for (let i = 3; i <= r; i += 2) {
+      if (n % i === 0) return false;
+    }
+    return true;
+  }
+
+  const pEl = document.getElementById("p");
+  const qEl = document.getElementById("q");
+  const msgEl = document.getElementById("msg");
+  const pHint = document.getElementById("pHint");
+  const qHint = document.getElementById("qHint");
+  const msgHint = document.getElementById("msgHint");
+  const submitBtn = document.getElementById("submitBtn");
+
+  function setHint(target, badgeText, message, type) {
+    const cls = type === "ok" ? "b-ok" : type === "bad" ? "b-bad" : "b-warn";
+    target.innerHTML = `<span class="badge ${cls}">${badgeText}</span><span>${message}</span>`;
+  }
+
+  function clearHint(target) {
+    target.textContent = "";
+  }
+
+  function validateAll() {
+    const pVal = pEl.value.trim();
+    const qVal = qEl.value.trim();
+
+    const p = Number(pVal);
+    const q = Number(qVal);
+
+    let pOk = false, qOk = false, distinctOk = false, nOk = false;
+
+    // Validate p
+    if (!pVal) {
+      clearHint(pHint);
+    } else if (!Number.isInteger(p) || p < 2) {
+      setHint(pHint, "⚠", "Enter an integer ≥ 2.", "warn");
+    } else if (!isPrime(p)) {
+      setHint(pHint, "✗", "Not prime.", "bad");
+    } else {
+      setHint(pHint, "✓", "Prime number.", "ok");
+      pOk = true;
+    }
+
+    // Validate q
+    if (!qVal) {
+      clearHint(qHint);
+    } else if (!Number.isInteger(q) || q < 2) {
+      setHint(qHint, "⚠", "Enter an integer ≥ 2.", "warn");
+    } else if (!isPrime(q)) {
+      setHint(qHint, "✗", "Not prime.", "bad");
+    } else {
+      setHint(qHint, "✓", "Prime number.", "ok");
+      qOk = true;
+    }
+
+    // Distinct primes check
+    if (pOk && qOk) {
+      if (p === q) {
+        setHint(msgHint, "✗", "p and q must be different primes.", "bad");
+      } else {
+        distinctOk = true;
+      }
+    } else {
+      if (!msgEl.value.trim()) clearHint(msgHint);
+    }
+
+    // n size check (for per-character RSA demo)
+    if (pOk && qOk && distinctOk) {
+      const n = p * q;
+      if (n <= 255) {
+        setHint(msgHint, "⚠", `n = ${n} is small. Use bigger primes so n > 255 for text.`, "warn");
+      } else {
+        setHint(msgHint, "✓", `All good. n = ${n}.`, "ok");
+        nOk = true;
+      }
+    }
+
+    submitBtn.disabled = !(pOk && qOk && distinctOk && nOk);
+  }
+
+  pEl.addEventListener("input", validateAll);
+  qEl.addEventListener("input", validateAll);
+  msgEl.addEventListener("input", validateAll);
+
+  // run once on load (helps when form re-renders after POST)
+  validateAll();
+</script>
+</body>
+</html>
