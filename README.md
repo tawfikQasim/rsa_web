@@ -2,7 +2,7 @@
 ## 📌 Overview
 #### This project is a web-based implementation of the RSA algorithm, one of the most widely used public-key cryptographic systems. It allows users to generate RSA keys, encrypt messages, and decrypt ciphertext through a simple and interactive interface.
 
-### The goal of this project is to demonstrate how RSA encryption works in practice by combining theoretical cryptography concepts with a functional web application. It is designed mainly for educational purposes, especially for students and beginners in cybersecurity.
+#### The goal of this project is to demonstrate how RSA encryption works in practice by combining theoretical cryptography concepts with a functional web application. It is designed mainly for educational purposes, especially for students and beginners in cybersecurity.
 
 ## 🚀 Features
 
